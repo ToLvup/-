@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>乾隆问卜 - 最终优化版</title>
+    <style>
+        /* CSS 样式部分保持原样，仅做格式化压缩 */
+        body { margin: 0; overflow: hidden; background-color: #050505; font-family: "KaiTi", "楷体", serif; user-select: none; }
+        .modal-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 100; display: flex; justify-content: center; align-items: center; backdrop-filter: blur(8px); opacity: 0; visibility: hidden; transition: opacity 0.6s ease, visibility 0.6s; }
+        .modal-overlay.active { opacity: 1; visibility: visible; }
+        .modal-content { background: #1a1a1a; border: 2px solid #d4af37; padding: 40px; text-align: center; border-radius: 12px; box-shadow: 0 0 40px rgba(212, 175, 55, 0.2); max-width: 550px; width: 90%; color: #f1f1f1; transform: scale(0.9); transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275); }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+        .modal-title { color: #f1c40f; font-size: 32px; margin-bottom: 20px; font-weight: bold; }
+        .option-btn { display: block; width: 100%; margin: 15px 0; padding: 15px; background: #2c2c2c; border: 1px solid #555; color: #fff; font-size: 20px; cursor: pointer; transition: all 0.2s; font-family: inherit; border-radius: 4px; }
+        .option-btn:hover { background: #444; border-color: #f1c40f; color: #f1c40f; transform: scale(1.02); }
+        
+        #final-gua-symbol { margin: 20px auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .yao-row { display: flex; align-items: center; justify-content: center; margin: 6px 0; position: relative; width: 220px; }
+        .yao-line { width: 120px; height: 16px; border-radius: 3px; }
+        .yao-yang { background: #f1c40f; box-shadow: 0 0 5px rgba(241,196,15,0.5); }
+        .yao-yin { display: flex; justify-content: space-between; width: 120px; }
+        .yao-yin div { width: 48px; height: 16px; background: #f1c40f; border-radius: 3px; box-shadow: 0 0 5px rgba(241,196,15,0.5); }
+        .yao-mark { position: absolute; right: 20px; font-size: 18px; font-weight: bold; width: 30px; text-align: center; }
+        
+        #final-gua-name { font-size: 48px; font-weight: bold; color: #fff; margin-bottom: 5px; letter-spacing: 5px; }
+        #final-gua-desc { font-size: 16px; color: #aaa; margin-top: 15px; line-height: 1.6; }
+        .restart-btn { margin-top: 30px; background: #8e44ad; border: none; color: white; padding: 12px 36px; font-size: 18px; border-radius: 5px; cursor: pointer; box-shadow: 0 4px 15px rgba(142, 68, 173, 0.4); transition: background 0.3s; }
+        .restart-btn:hover { background: #9b59b6; }
+        
+        #sidebar { position: absolute; right: 30px; top: 50%; transform: translateY(-50%); width: 160px; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255,255,255,0.1); border-radius: 8px; padding: 15px 10px; display: flex; flex-direction: column-reverse; backdrop-filter: blur(4px); min-height: 50px; }
+        #history-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column-reverse; }
+        #history-list li { padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05); display: flex; justify-content: space-between; align-items: center; font-size: 18px; color: #ccc; }
+        #history-list li span.count { font-size: 14px; color: #666; margin-right: 5px; }
+        #history-list li span.symbol { font-size: 24px; line-height: 0.8; font-family: "Segoe UI Symbol", sans-serif; margin-left: 10px; }
+        .mark-x { color: #3498db; } .mark-o { color: #e74c3c; }
+
+        #loading { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #666; font-size: 14px; pointer-events: none; }
+        #progress-container { position: absolute; bottom: 220px; left: 50%; transform: translateX(-50%); width: 180px; height: 6px; background: rgba(255,255,255,0.1); border-radius: 3px; overflow: hidden; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+        #progress-bar { width: 0%; height: 100%; background: #f1c40f; transition: width 0.05s linear; }
+        #result-text { position: absolute; bottom: 260px; width: 100%; text-align: center; font-size: 50px; color: #f1c40f; font-weight: bold; opacity: 0; transition: opacity 0.5s; pointer-events: none; text-shadow: 0 5px 20px rgba(0,0,0,1); z-index: 5; }
+        #btn-reset { position: absolute; top: 20px; left: 20px; background: transparent; border: 1px solid rgba(255, 255, 255, 0.3); color: #aaa; padding: 6px 12px; font-size: 14px; font-family: inherit; cursor: pointer; border-radius: 4px; z-index: 20; }
+        #btn-reset:hover { border-color: #fff; color: #fff; }
+        #btn-shake { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); width: 100px; height: 100px; border-radius: 50%; background: rgba(241, 196, 15, 0.1); border: 2px solid #f1c40f; color: #f1c40f; font-size: 36px; font-weight: bold; font-family: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275); opacity: 0; pointer-events: none; box-shadow: 0 0 20px rgba(241, 196, 15, 0.3); z-index: 20; text-shadow: 0 0 5px rgba(241, 196, 15, 0.8); }
+        #btn-shake:hover { background: #f1c40f; color: #000; box-shadow: 0 0 50px rgba(241, 196, 15, 0.8); transform: translateX(-50%) scale(1.1); }
+        #btn-shake.visible { opacity: 1; pointer-events: auto; }
+        #btn-destiny { position: absolute; bottom: 20px; right: 20px; background: rgba(142, 68, 173, 0.2); border: 1px solid #8e44ad; color: #a569bd; padding: 10px 20px; font-size: 16px; font-family: inherit; cursor: pointer; border-radius: 4px; transition: all 0.3s; z-index: 20; }
+        #btn-destiny:hover { background: #8e44ad; color: #fff; box-shadow: 0 0 15px #8e44ad; }
+        .gua-status { text-align: center; color: #f1c40f; font-size: 14px; margin-top: 10px; display: none; }
+    </style>
+</head>
+<body>
+
+<div id="loading">资源加载中...</div>
+
+<!-- 设定模态框 -->
+<div id="setup-modal" class="modal-overlay active">
+    <div class="modal-content">
+        <div class="modal-title">问卜规则</div>
+        <div style="margin-bottom:20px; color:#aaa">请在起卦前规定阴阳：</div>
+        <button class="option-btn" onclick="setRule(true)">字为阴，背为阳<br><span style="font-size:14px; color:#888">（多数流派）</span></button>
+        <button class="option-btn" onclick="setRule(false)">字为阳，背为阴<br><span style="font-size:14px; color:#888">（少数流派）</span></button>
+    </div>
+</div>
+
+<!-- 结果模态框 -->
+<div id="result-modal" class="modal-overlay">
+    <div class="modal-content">
+        <div class="modal-title">卦象已成</div>
+        <div id="final-gua-name"></div>
+        <div id="final-gua-symbol"></div>
+        <div id="final-gua-desc"></div>
+        <button class="restart-btn" onclick="resetGame(false)">再占一卦</button>
+    </div>
+</div>
+
+<button id="btn-reset">重置</button>
+<button id="btn-destiny">直面命运</button>
+
+<div id="progress-container"><div id="progress-bar"></div></div>
+<div id="result-text"></div>
+<button id="btn-shake">摇！</button>
+
+<div id="sidebar">
+    <ul id="history-list"></ul>
+    <div id="gua-status" class="gua-status">六爻圆满</div>
+</div>
+
+<script type="importmap">
+    {
+        "imports": {
+            "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+            "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/",
+            "cannon-es": "https://unpkg.com/cannon-es@0.20.0/dist/cannon-es.js"
+        }
+    }
+</script>
+
+<script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import * as CANNON from 'cannon-es';
+
+    // --- 常量配置 ---
+    const CONFIG = {
+        boxSize: 3.5,
+        holdTime: 1000, 
+        shakeStrength: 0.8,
+        coinRadius: 0.9,
+        coinThickness: 0.12,
+        bevel: 0.08,
+        maxRolls: 6,
+        gravity: -35
+    };
+
+    const GUA_DATA = {
+        "111111": "乾为天", "000000": "坤为地", "100010": "水雷屯", "010001": "山水蒙",
+        "111010": "水天需", "010111": "天水讼", "010000": "地水师", "000010": "水地比",
+        "111011": "风天小畜", "110111": "天泽履", "111000": "地天泰", "000111": "天地否",
+        "101111": "天火同人", "111101": "火天大有", "001000": "地山谦", "000100": "雷地豫",
+        "100110": "泽雷随", "011001": "山风蛊", "110000": "地泽临", "000011": "风地观",
+        "100101": "火雷噬嗑", "101001": "山火贲", "000001": "山地剥", "100000": "地雷复",
+        "100111": "天雷无妄", "111001": "山天大畜", "100001": "山雷颐", "011110": "泽风大过",
+        "010010": "坎为水", "101101": "离为火", "001110": "泽山咸", "011100": "雷风恒",
+        "001111": "天山遁", "111100": "雷天大壮", "000101": "火地晋", "101000": "地火明夷",
+        "101010": "风火家人", "010101": "火泽睽", "001010": "水山蹇", "010100": "雷水解",
+        "110001": "山泽损", "100011": "风雷益", "111110": "泽天夬", "011111": "天风姤",
+        "000110": "泽地萃", "011000": "地风升", "010110": "泽水困", "011010": "水风井",
+        "101110": "泽火革", "011101": "火风鼎", "100100": "震为雷", "001001": "艮为山",
+        "001011": "风山渐", "110100": "雷泽归妹", "101100": "雷火丰", "001101": "火山旅",
+        "011011": "巽为风", "110110": "兑为泽", "010011": "风水涣", "110010": "水泽节",
+        "110011": "风泽中孚", "001100": "雷山小过", "101011": "水火既济", "110101": "火水未济"
+    };
+
+    // --- 全局变量 ---
+    let scene, camera, renderer, controls, world;
+    let solidLogMesh;
+    let debrisParts = [];
+    let coins = [];
+    
+    // 游戏状态
+    let isHolding = false;
+    let holdStart = 0;
+    let isExploded = false;
+    let isRespawning = false;
+    let rollCount = 0;
+    let isZiYin = true; 
+    let yaoDetails = []; 
+
+    // 资源缓存
+    let sharedWoodMat, sharedCoinCoreMat, sharedCoinFrontMat, sharedCoinBackMat;
+    let sharedCoinGeoCore, sharedCoinGeoFace;
+
+    // --- 对外接口 ---
+    window.setRule = function(val) {
+        isZiYin = val;
+        document.getElementById('setup-modal').classList.remove('active');
+        setTimeout(() => document.getElementById('setup-modal').style.display = 'none', 600);
+        initGame();
+    };
+    
+    window.resetGame = resetGame;
+
+    // --- 初始化引擎 ---
+    function initGame() {
+        document.getElementById('loading').style.opacity = 0;
+        
+        // 1. Physics Setup
+        world = new CANNON.World();
+        world.gravity.set(0, CONFIG.gravity, 0);
+        // Optimize: Sleep faster
+        world.allowSleep = true; 
+        
+        const matGround = new CANNON.Material();
+        const matObject = new CANNON.Material();
+        world.addContactMaterial(new CANNON.ContactMaterial(matGround, matObject, { friction: 0.5, restitution: 0.3 }));
+        world.addContactMaterial(new CANNON.ContactMaterial(matObject, matObject, { friction: 0.3, restitution: 0.5 }));
+
+        const floorBody = new CANNON.Body({ mass: 0, shape: new CANNON.Plane(), material: matGround });
+        floorBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+        world.addBody(floorBody);
+
+        // 2. Graphics Setup
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050505);
+        scene.fog = new THREE.Fog(0x050505, 15, 60);
+
+        camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 14, 22);
+        camera.lookAt(0, 0, 0);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.body.appendChild(renderer.domElement);
+
+        // Lights
+        scene.add(new THREE.AmbientLight(0xffffff, 0.4));
+        const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+        sun.position.set(10, 30, 10);
+        sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        scene.add(sun);
+
+        // Ground
+        const plane = new THREE.Mesh(new THREE.PlaneGeometry(3000, 3000), new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.8 }));
+        plane.rotation.x = -Math.PI / 2;
+        plane.receiveShadow = true;
+        scene.add(plane);
+
+        // 3. 预加载资源 (资源复用优化)
+        const woodTex = getWoodTex();
+        sharedWoodMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.9 });
+        sharedCoinCoreMat = new THREE.MeshStandardMaterial({ color: 0xD4AF37, roughness:0.4, metalness:0.8 });
+        sharedCoinFrontMat = new THREE.MeshStandardMaterial({ map: getCoinTex(true), transparent:true });
+        sharedCoinBackMat = new THREE.MeshStandardMaterial({ map: getCoinTex(false), transparent:true });
+
+        // Coin Geometry reuse
+        const r = CONFIG.coinRadius, t = CONFIG.coinThickness, b = CONFIG.bevel;
+        const shape = new THREE.Shape();
+        shape.absarc(0,0,r,0,Math.PI*2);
+        const hole = new THREE.Path();
+        const hs = r * 0.28; hole.moveTo(-hs,-hs); hole.lineTo(hs,-hs); hole.lineTo(hs,hs); hole.lineTo(-hs,hs);
+        shape.holes.push(hole);
+        
+        sharedCoinGeoCore = new THREE.ExtrudeGeometry(shape, { depth: t, bevelEnabled:true, bevelThickness:b, bevelSize:b, bevelSegments:4 });
+        sharedCoinGeoCore.center();
+        sharedCoinGeoFace = new THREE.ExtrudeGeometry(shape, { depth: 0.001, bevelEnabled: false });
+        sharedCoinGeoFace.center();
+        applyPlanarUV(sharedCoinGeoFace, r*2.2);
+
+        // 4. Create Objects
+        createRoughBox();
+        createDebris();
+        createCoins(matObject); // Pass physics material
+
+        // 5. Controls & Events
+        controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+        window.addEventListener('resize', onResize);
+        const canvas = renderer.domElement;
+        canvas.addEventListener('mousedown', onDown);
+        window.addEventListener('mouseup', onUp);
+        
+        document.getElementById('btn-shake').addEventListener('click', onShakeClick);
+        document.getElementById('btn-reset').addEventListener('click', onResetClick);
+        document.getElementById('btn-destiny').addEventListener('click', onDestinyClick);
+
+        animate();
+    }
+
+    // --- 辅助函数 ---
+    function getWoodTex() {
+        const c = document.createElement('canvas'); c.width=512; c.height=512;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle='#3E2723'; ctx.fillRect(0,0,512,512);
+        for(let i=0;i<6000;i++){
+            ctx.fillStyle=`rgba(0,0,0,${Math.random()*0.4})`;
+            ctx.fillRect(Math.random()*512, Math.random()*512, Math.random()*4, Math.random()*20);
+        }
+        return new THREE.CanvasTexture(c);
+    }
+    
+    function getCoinTex(front) {
+        const c = document.createElement('canvas'); c.width=512; c.height=512;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(256,256,100,256,256,256);
+        g.addColorStop(0,'#f1c40f'); g.addColorStop(1,'#b7950b');
+        ctx.fillStyle = front ? g : '#a67d0d';
+        ctx.fillRect(0,0,512,512);
+        ctx.fillStyle = 'rgba(0,0,0,0.1)';
+        for(let i=0; i<2000; i++) ctx.fillRect(Math.random()*512, Math.random()*512, 2, 2);
+
+        ctx.strokeStyle='#5d4037'; ctx.lineWidth=15; 
+        ctx.beginPath(); ctx.arc(256,256,240,0,Math.PI*2); ctx.stroke();
+        ctx.strokeRect(176,176,160,160); 
+
+        ctx.fillStyle='#4e342e'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        if(front){
+            ctx.font='bold 110px KaiTi';
+            ctx.fillText('乾',256,80); ctx.fillText('隆',256,432); 
+            ctx.fillText('通',432,256); ctx.fillText('宝',80,256);
+        } else {
+            ctx.lineWidth=12; ctx.lineCap='round'; ctx.strokeStyle='#4e342e';
+            ctx.beginPath(); ctx.moveTo(140,180); ctx.quadraticCurveTo(100,256,140,332); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(372,180); ctx.quadraticCurveTo(412,256,372,332); ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+    }
+
+    function applyPlanarUV(geometry, size) {
+        const pos = geometry.attributes.position;
+        const uv = geometry.attributes.uv;
+        for (let i = 0; i < pos.count; i++) {
+            const u = (pos.getX(i) / size) + 0.5;
+            const v = (pos.getY(i) / size) + 0.5;
+            uv.setXY(i, u, v);
+        }
+        uv.needsUpdate = true;
+    }
+
+    // --- 对象创建 ---
+    function createRoughBox() {
+        const s = CONFIG.boxSize;
+        const geo = new THREE.BoxGeometry(s, s*0.6, s, 8, 4, 8);
+        const pos = geo.attributes.position;
+        for(let i=0; i<pos.count; i++){
+            pos.setXYZ(i, pos.getX(i)+(Math.random()-0.5)*0.25, pos.getY(i)+(Math.random()-0.5)*0.25, pos.getZ(i)+(Math.random()-0.5)*0.25);
+        }
+        geo.computeVertexNormals();
+        solidLogMesh = new THREE.Mesh(geo, sharedWoodMat);
+        solidLogMesh.castShadow = true;
+        solidLogMesh.position.y = s*0.3 + 0.1;
+        scene.add(solidLogMesh);
+    }
+
+    function createDebris(physMat) {
+        const s = CONFIG.boxSize;
+        const dirs = [[-1,1,-1],[1,1,-1],[-1,1,1],[1,1,1],[-1,-1,-1],[1,-1,-1],[-1,-1,1],[1,-1,1]];
+        dirs.forEach(d => {
+            const w=s/2, h=s*0.3, dp=s/2;
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w*0.9, h*0.9, dp*0.9), sharedWoodMat);
+            mesh.castShadow = true; mesh.visible = false;
+            scene.add(mesh);
+            
+            const body = new CANNON.Body({ mass: 2, material: physMat });
+            body.addShape(new CANNON.Box(new CANNON.Vec3(w/2, h/2, dp/2)));
+            const initP = new CANNON.Vec3(d[0]*s/4, solidLogMesh.position.y + d[1]*h/2, d[2]*s/4);
+            body.position.copy(initP); body.type = CANNON.Body.KINEMATIC;
+            world.addBody(body);
+            debrisParts.push({ mesh, body, initPos: initP });
+        });
+    }
+
+    function createCoins(physMat) {
+        const t = CONFIG.coinThickness, b = CONFIG.bevel, r = CONFIG.coinRadius;
+        for(let i=0; i<3; i++){
+            const g = new THREE.Group();
+            g.add(new THREE.Mesh(sharedCoinGeoCore, sharedCoinCoreMat));
+            const front = new THREE.Mesh(sharedCoinGeoFace, sharedCoinFrontMat); front.position.z = t/2 + b; g.add(front);
+            const back = new THREE.Mesh(sharedCoinGeoFace, sharedCoinBackMat); back.position.z = -(t/2 + b); back.rotation.y = Math.PI; g.add(back);
+            g.visible = false;
+            g.children.forEach(c => { c.castShadow=true; c.receiveShadow=true; });
+            scene.add(g);
+
+            const body = new CANNON.Body({ mass: 1, material: physMat, linearDamping: 0.2, angularDamping: 0.4 });
+            const q = new CANNON.Quaternion(); q.setFromAxisAngle(new CANNON.Vec3(1,0,0), Math.PI/2);
+            body.addShape(new CANNON.Cylinder(r+b, r+b, t+b*2, 16), new CANNON.Vec3(0,0,0), q);
+            body.type = CANNON.Body.KINEMATIC; body.position.set(0, -10, 0);
+            world.addBody(body);
+            coins.push({ mesh: g, body });
+        }
+    }
+
+    // --- 游戏逻辑 ---
+
+    function onDown(e) {
+        if(rollCount >= CONFIG.maxRolls || isExploded || isRespawning || e.target.tagName === 'BUTTON') return;
+        isHolding = true;
+        holdStart = Date.now();
+        document.getElementById('progress-container').style.opacity = 1;
+        document.getElementById('result-text').style.opacity = 0;
+    }
+
+    function onUp() {
+        if(!isHolding) return;
+        isHolding = false;
+        document.getElementById('progress-bar').style.width = '0%';
+        document.getElementById('progress-container').style.opacity = 0;
+        solidLogMesh.position.set(0, CONFIG.boxSize*0.3 + 0.1, 0);
+        solidLogMesh.rotation.set(0,0,0);
+    }
+
+    function explode() {
+        isExploded = true;
+        isHolding = false;
+        document.getElementById('progress-container').style.opacity = 0;
+        solidLogMesh.visible = false;
+        
+        debrisParts.forEach(p => {
+            p.mesh.visible = true; p.body.type = CANNON.Body.DYNAMIC; p.body.wakeUp(); p.body.position.copy(p.initPos);
+            const dir = p.body.position.vsub(new CANNON.Vec3(0,1,0)); dir.normalize();
+            const f = 25 + Math.random()*15;
+            p.body.applyImpulse(new CANNON.Vec3(dir.x*f, Math.abs(dir.y*f)+15, dir.z*f));
+            p.body.angularVelocity.set(Math.random()*20, Math.random()*20, Math.random()*20);
+        });
+
+        coins.forEach(c => {
+            c.mesh.visible = true; c.body.type = CANNON.Body.DYNAMIC; c.body.wakeUp();
+            c.body.position.set((Math.random()-0.5), 3, (Math.random()-0.5));
+            c.body.quaternion.setFromEuler(Math.random()*6, Math.random()*6, Math.random()*6);
+            c.body.velocity.set(0, 10+Math.random()*5, 0);
+            c.body.angularVelocity.set(Math.random()*30, Math.random()*30, Math.random()*30);
+        });
+
+        setTimeout(calculatePhysicsResult, 1000);
+    }
+
+    function calculatePhysicsResult() {
+        let ziCount = 0;
+        coins.forEach(c => {
+            const m = new THREE.Matrix4().makeRotationFromQuaternion(c.mesh.quaternion);
+            const z = new THREE.Vector3(0,0,1).applyMatrix4(m);
+            if(z.dot(new THREE.Vector3(0,1,0)) > 0) ziCount++;
+        });
+        processRollResult(ziCount);
+    }
+
+    function processRollResult(ziCount) {
+        const beiCount = 3 - ziCount;
+        const valZi = isZiYin ? 2 : 3;
+        const valBei = isZiYin ? 3 : 2;
+        const sum = ziCount * valZi + beiCount * valBei;
+        
+        let typeText = "";
+        let isYang = false; 
+        
+        if(sum === 6) { typeText="老阴"; isYang=false; }
+        else if(sum === 7) { typeText="少阳"; isYang=true; }
+        else if(sum === 8) { typeText="少阴"; isYang=false; }
+        else if(sum === 9) { typeText="老阳"; isYang=true; }
+
+        const yaoVal = isYang ? 1 : 0;
+        yaoDetails.push({ val: yaoVal, sum: sum });
+
+        const symbolHtml = isYang ? "⚊" : "⚋";
+        document.getElementById('result-text').innerHTML = `${ziCount}字 ${beiCount}背<br><span style="font-size:32px;">${typeText}</span>`;
+        document.getElementById('result-text').style.opacity = 1;
+
+        rollCount++;
+        const li = document.createElement('li');
+        let sideMark = "";
+        let sideMarkClass = "";
+        if(sum === 6) { sideMark = "✖"; sideMarkClass = "mark-x"; }
+        if(sum === 9) { sideMark = "〇"; sideMarkClass = "mark-o"; }
+
+        li.innerHTML = `
+            <div><span class="count">${rollCount}</span><span>${typeText}</span></div>
+            <div style="display:flex; align-items:center;">
+                <span class="symbol">${symbolHtml}</span>
+                <span class="yao-mark ${sideMarkClass}">${sideMark}</span>
+            </div>`;
+        document.getElementById('history-list').prepend(li);
+
+        if(rollCount < CONFIG.maxRolls) {
+            document.getElementById('btn-shake').classList.add('visible');
+        } else {
+            document.getElementById('gua-status').style.display = 'block';
+            document.getElementById('btn-shake').classList.remove('visible');
+            document.getElementById('btn-destiny').style.display = 'none';
+            setTimeout(showFinalHexagram, 1200);
+        }
+    }
+
+    function showFinalHexagram() {
+        const key = yaoDetails.map(d => d.val).join(""); 
+        const name = GUA_DATA[key] || "未知卦象";
+        const typeMap = {6:"老阴(变)", 7:"少阳", 8:"少阴", 9:"老阳(变)"};
+        
+        let html = "";
+        for(let i=yaoDetails.length-1; i>=0; i--) {
+            const d = yaoDetails[i];
+            const isYang = d.val === 1;
+            let mark = "", markClass = "";
+            if(d.sum === 6) { mark = "✖"; markClass = "mark-x"; }
+            if(d.sum === 9) { mark = "〇"; markClass = "mark-o"; }
+
+            let lineHtml = isYang ? `<div class="yao-line yao-yang"></div>` : `<div class="yao-line yao-yin"><div></div><div></div></div>`;
+            html += `<div class="yao-row">${lineHtml}<div class="yao-mark ${markClass}">${mark}</div></div>`;
+        }
+        
+        const descText = yaoDetails.map((d, i) => `[${["初","二","三","四","五","上"][i]}爻: ${typeMap[d.sum]}]`).join("  ");
+
+        document.getElementById('final-gua-symbol').innerHTML = html;
+        document.getElementById('final-gua-name').innerText = name;
+        document.getElementById('final-gua-desc').innerText = descText;
+        
+        const modal = document.getElementById('result-modal');
+        modal.style.display = 'flex';
+        requestAnimationFrame(() => modal.classList.add('active'));
+    }
+
+    function onShakeClick() {
+        if(!isExploded) return;
+        document.getElementById('btn-shake').classList.remove('visible');
+        document.getElementById('result-text').style.opacity = 0;
+        
+        // Reset Position
+        debrisParts.forEach(p => { p.mesh.visible = false; p.body.type=CANNON.Body.KINEMATIC; p.body.position.copy(p.initPos); p.body.velocity.set(0,0,0); p.body.angularVelocity.set(0,0,0); });
+        coins.forEach(c => { c.mesh.visible = false; c.body.type=CANNON.Body.KINEMATIC; c.body.position.set(0,-10,0); c.body.velocity.set(0,0,0); c.body.angularVelocity.set(0,0,0); });
+
+        isExploded = false; isRespawning = true;
+        solidLogMesh.visible = true; solidLogMesh.scale.set(0.1, 0.1, 0.1);
+        solidLogMesh.position.set(0, CONFIG.boxSize*0.3 + 0.1, 0);
+        solidLogMesh.rotation.set(0,0,0);
+    }
+
+    function onDestinyClick() {
+        if(rollCount >= 6) return;
+        const confirmMsg = rollCount > 0 ? "将自动完成剩余爻数，确认？" : "将直接生成六爻卦象，确认？";
+        if(!confirm(confirmMsg)) return;
+        
+        document.getElementById('btn-destiny').style.display = 'none';
+        const remaining = 6 - rollCount;
+        for(let i=0; i<remaining; i++) {
+            let z = 0;
+            if(Math.random()>0.5) z++; if(Math.random()>0.5) z++; if(Math.random()>0.5) z++;
+            processRollResult(z);
+        }
+    }
+
+    function onResetClick() {
+        const choice = confirm("重置选项：\n[确定] = 仅重置当前卦象\n[取消] = 彻底重置（重选阴阳规则）");
+        if(choice) { resetGame(false); } else { location.reload(); }
+    }
+
+    function resetGame(full) {
+        rollCount = 0; yaoDetails = []; isExploded = false; isRespawning = false;
+        document.getElementById('history-list').innerHTML = '';
+        document.getElementById('gua-status').style.display = 'none';
+        document.getElementById('result-text').style.opacity = 0;
+        document.getElementById('btn-shake').classList.remove('visible');
+        document.getElementById('btn-destiny').style.display = 'block';
+        
+        const modal = document.getElementById('result-modal');
+        modal.classList.remove('active');
+        setTimeout(() => modal.style.display = 'none', 600);
+
+        if(solidLogMesh) { solidLogMesh.visible = true; solidLogMesh.scale.set(1,1,1); solidLogMesh.position.set(0, CONFIG.boxSize*0.3 + 0.1, 0); }
+        debrisParts.forEach(p => { p.mesh.visible = false; p.body.type=CANNON.Body.KINEMATIC; });
+        coins.forEach(c => { c.mesh.visible = false; c.body.type=CANNON.Body.KINEMATIC; c.body.position.set(0,-10,0); });
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = 1/60;
+
+        if(isHolding && !isExploded) {
+            const pct = Math.min((Date.now() - holdStart) / CONFIG.holdTime, 1);
+            document.getElementById('progress-bar').style.width = (pct*100)+'%';
+            const amp = pct * CONFIG.shakeStrength; 
+            solidLogMesh.position.x = (Math.random()-0.5) * amp;
+            solidLogMesh.position.z = (Math.random()-0.5) * amp;
+            solidLogMesh.rotation.y = (Math.random()-0.5) * amp * 0.5;
+            solidLogMesh.rotation.z = (Math.random()-0.5) * amp * 0.5;
+            if(pct >= 1) explode();
+        }
+
+        if(isRespawning) {
+            const s = solidLogMesh.scale.x;
+            const newS = THREE.MathUtils.lerp(s, 1.0, 0.15);
+            solidLogMesh.scale.set(newS, newS, newS);
+            if(Math.abs(newS - 1.0) < 0.01) { solidLogMesh.scale.set(1,1,1); isRespawning = false; }
+        }
+
+        if(world) world.step(dt);
+        debrisParts.forEach(p => { if(p.mesh.visible) { p.mesh.position.copy(p.body.position); p.mesh.quaternion.copy(p.body.quaternion); } });
+        coins.forEach(c => { 
+            if(c.mesh.visible) { 
+                c.mesh.position.copy(c.body.position); c.mesh.quaternion.copy(c.body.quaternion); 
+                // 防止立币
+                if (c.body.velocity.length() < 0.2 && c.body.angularVelocity.length() < 0.5) {
+                    const m = new THREE.Matrix4().makeRotationFromQuaternion(c.mesh.quaternion);
+                    const z = new THREE.Vector3(0,0,1).applyMatrix4(m);
+                    if(Math.abs(z.y) < 0.4) { c.body.applyImpulse(new CANNON.Vec3(0.2, -0.5, 0), new CANNON.Vec3(0,1,0)); c.body.wakeUp(); }
+                }
+            } 
+        });
+        controls.update();
+        renderer.render(scene, camera);
+    }
+    
+    function onResize() {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+</script>
+</body>
+</html>
